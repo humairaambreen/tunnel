@@ -31,6 +31,12 @@ export interface Store {
   touch(name: string): Promise<void>;
 
   enqueue(name: string, job: string): Promise<void>;
+  /** Put a job back at the front, for a consumer that took it but should not deliver it. */
+  requeue(name: string, job: string): Promise<void>;
+  /** Record which connection is the live one for this tunnel. Older connections lose the right to deliver jobs. */
+  attach(name: string, token: string): Promise<void>;
+  /** The token of the live connection, or null. */
+  attached(name: string): Promise<string | null>;
   consumer(name: string): Consumer;
 
   subscribe(channel: string): Promise<Subscription>;

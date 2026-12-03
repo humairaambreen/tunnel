@@ -1,54 +1,31 @@
+import Link from "next/link";
+import { Anatomy } from "@/components/Anatomy";
+import { CopyButton } from "@/components/CopyButton";
 import { Install } from "@/components/Install";
-import { NameChecker } from "@/components/NameChecker";
-import { TerminalPreview } from "@/components/TerminalPreview";
 
-const STEPS = [
-  ["Your computer connects out to this site.", "Nothing to open on your router or firewall."],
-  ["Someone opens your link.", "The request is handed to your computer."],
-  ["Your app answers.", "The reply goes straight back. Nothing is stored."],
-];
+const RUN = ["tunnel 3000", "tunnel 3000 love"];
 
 export default function Home() {
   return (
     <main className="page">
-      <h1>
-        Share your localhost.
-      </h1>
+      <h1>Share your localhost.</h1>
       <p className="lead">One command gives your local app a public link.</p>
+
+      <Anatomy />
 
       <Install />
 
-      <section className="section">
-        <h2>Pick your link</h2>
-        <p className="note">
-          Type a name to see if it is free. Names belong to you while your tunnel is open, and go back to
-          everyone when you close it or leave it unused for two hours.
-        </p>
-        <NameChecker />
-      </section>
+      <p className="then">Then run it on any port:</p>
+      {RUN.map((command) => (
+        <div className="command" key={command}>
+          <code>{command}</code>
+          <CopyButton text={command} />
+        </div>
+      ))}
 
-      <section className="section">
-        <h2>What you see</h2>
-        <p className="note">
-          Every visitor shows up live with where they are. Select a request to inspect it, or press r to
-          run it against your app again.
-        </p>
-        <TerminalPreview host="mytunnel.vercel.app" />
-      </section>
-
-      <section className="section">
-        <h2>How it works</h2>
-        <ol className="steps">
-          {STEPS.map(([title, rest], i) => (
-            <li key={title}>
-              <span className="n">{i + 1}</span>
-              <span>
-                <strong>{title}</strong> {rest}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <p className="see">
+        <Link href="/terminal">Click here</Link> to see how it looks in your terminal.
+      </p>
 
       <footer>
         Open source, GPL-3.0. <a href="https://github.com/humairaambreen/tunnel">GitHub</a>

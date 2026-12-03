@@ -124,6 +124,34 @@ describe("a visitor's request", () => {
     stop();
   });
 
+  it("does not lose a request to a connection that was replaced", async () => {
+    await claimName("handover");
+    // An old connection that is still waiting on the queue (the CLI died without it noticing)...
+    const ghost = new AbortController();
+    await connect(new Request(`${ORIGIN}/api/connect?name=handover`, { headers: auth, signal: ghost.signal }));
+    // ...then the CLI reconnects, which makes the new connection the live one.
+    const abort = new AbortController();
+    const live = await connect(new Request(`${ORIGIN}/api/connect?name=handover`, { headers: auth, signal: abort.signal }));
+
+    const visitor = handleVisitor(new Request(`${ORIGIN}/handover/x`));
+
+    const reader = live.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let job: Job | undefined;
+    while (!job) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error("live connection ended before a job arrived");
+      buffer += decoder.decode(value);
+      const line = buffer.split("\n").find((l) => l.startsWith("{") && l.includes('"id"'));
+      if (line) job = JSON.parse(line);
+    }
+    expect(job.path).toBe("/x");
+    await answer(job.id, 0, { head: { status: 200, headers: [] }, data: "ok", last: true });
+    expect(await (await visitor).text()).toBe("ok");
+    abort.abort();
+  });
+
   it("says 404 for a tunnel that does not exist and 504 when the CLI never answers", async () => {
     expect((await handleVisitor(new Request(`${ORIGIN}/nobody/x`))).status).toBe(404);
 

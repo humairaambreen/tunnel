@@ -1,4 +1,4 @@
-import { json, ownerOf } from "@/lib/http";
+import { json, ownerOf, randomId } from "@/lib/http";
 import { getStore } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -25,6 +25,11 @@ export async function GET(req: Request) {
   const store = await getStore();
   if ((await store.claim(name, owner)) !== "ok") return json({ error: "evicted" }, 409);
 
+  // Only the newest connection may deliver jobs. If a CLI dies and comes back, the old
+  // function can still be blocked on the queue; without this it would swallow a request.
+  const token = randomId();
+  await store.attach(name, token);
+
   const waitSec = url.searchParams.get("idle") === "1" ? 50 : 20;
   const consumer = store.consumer(name);
   const encoder = new TextEncoder();
@@ -45,10 +50,16 @@ export async function GET(req: Request) {
           const job = await consumer.next(waitSec);
           if (ended.signal.aborted) {
             // A job taken after the CLI hung up would be lost: put it back.
-            if (job) await store.enqueue(name, job);
+            if (job) await store.requeue(name, job);
             break;
           }
-          if (job) controller.enqueue(encoder.encode(job + "\n"));
+          if (job) {
+            if ((await store.attached(name)) !== token) {
+              await store.requeue(name, job); // not ours to deliver any more: give it to the live connection
+              break;
+            }
+            controller.enqueue(encoder.encode(job + "\n"));
+          }
 
           if (Date.now() - renewedAt > RENEW_MS) {
             renewedAt = Date.now();

@@ -8,7 +8,7 @@ type Platform = "unix" | "win";
 /** The one-line install command, for whichever system the visitor is on. */
 export function Install() {
   const [platform, setPlatform] = useState<Platform>("unix");
-  const [origin, setOrigin] = useState("https://your-site.vercel.app");
+  const [origin, setOrigin] = useState("https://mytunnel.vercel.app");
 
   useEffect(() => {
     setOrigin(location.origin);

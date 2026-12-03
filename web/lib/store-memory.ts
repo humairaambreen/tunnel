@@ -15,6 +15,12 @@ class Channel<T> {
   private items: T[] = [];
   private waiters: Waiter<T>[] = [];
 
+  pushFront(item: T) {
+    const waiter = this.waiters.shift();
+    if (waiter) waiter(item);
+    else this.items.unshift(item);
+  }
+
   push(item: T) {
     const waiter = this.waiters.shift();
     if (waiter) waiter(item);
@@ -47,6 +53,7 @@ export class MemoryStore implements Store {
   private owned = new Map<string, Map<string, number>>(); // owner -> name -> expiry
   private queues = new Map<string, Channel<string>>();
   private subs = new Map<string, Set<Channel<Msg>>>();
+  private tokens = new Map<string, string>();
   private hits = new Map<string, { n: number; until: number }>();
 
   async claim(name: string, owner: string): Promise<ClaimResult> {
@@ -87,6 +94,18 @@ export class MemoryStore implements Store {
 
   async enqueue(name: string, job: string) {
     this.queue(name).push(job);
+  }
+
+  async requeue(name: string, job: string) {
+    this.queue(name).pushFront(job);
+  }
+
+  async attach(name: string, token: string) {
+    this.tokens.set(name, token);
+  }
+
+  async attached(name: string) {
+    return this.tokens.get(name) ?? null;
   }
 
   consumer(name: string): Consumer {

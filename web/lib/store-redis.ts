@@ -79,6 +79,19 @@ export class RedisStore implements Store {
     await this.redis.multi().lpush(`q:${name}`, job).expire(`q:${name}`, 60).exec();
   }
 
+  async requeue(name: string, job: string) {
+    // Consumers take from the right end, so the right end is the front of the line.
+    await this.redis.multi().rpush(`q:${name}`, job).expire(`q:${name}`, 60).exec();
+  }
+
+  async attach(name: string, token: string) {
+    await this.redis.set(`c:${name}`, token, "EX", 600);
+  }
+
+  attached(name: string) {
+    return this.redis.get(`c:${name}`);
+  }
+
   consumer(name: string): Consumer {
     // BRPOP blocks its connection, so each open tunnel gets its own.
     const conn = new Redis(this.url, { maxRetriesPerRequest: null, enableReadyCheck: false });

@@ -101,8 +101,7 @@ export async function handleVisitor(req: Request): Promise<Response> {
     at: Date.now(),
     from: visitorOf(req),
   };
-  await store.enqueue(found.name, JSON.stringify(job));
-  await store.touch(found.name);
+  await Promise.all([store.enqueue(found.name, JSON.stringify(job)), store.touch(found.name)]);
 
   const first = await answer.next(config.answerMs());
   if (!first?.head) {

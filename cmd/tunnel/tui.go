@@ -45,14 +45,13 @@ const (
 )
 
 var (
-	faint   = lipgloss.AdaptiveColor{Light: "#8a8a8e", Dark: "#6e6e72"}
-	normal  = lipgloss.AdaptiveColor{Light: "#3a3a3e", Dark: "#c8c8cc"}
-	strong  = lipgloss.AdaptiveColor{Light: "#111113", Dark: "#f4f4f5"}
-	green   = lipgloss.AdaptiveColor{Light: "#18794e", Dark: "#4ade80"}
-	yellow  = lipgloss.AdaptiveColor{Light: "#946800", Dark: "#facc15"}
-	red     = lipgloss.AdaptiveColor{Light: "#cd2b31", Dark: "#f87171"}
-	blue    = lipgloss.AdaptiveColor{Light: "#0b68cb", Dark: "#60a5fa"}
-	selBack = lipgloss.AdaptiveColor{Light: "#ececf0", Dark: "#232327"}
+	faint  = lipgloss.AdaptiveColor{Light: "#8a8a8e", Dark: "#6e6e72"}
+	normal = lipgloss.AdaptiveColor{Light: "#3a3a3e", Dark: "#c8c8cc"}
+	strong = lipgloss.AdaptiveColor{Light: "#111113", Dark: "#f4f4f5"}
+	green  = lipgloss.AdaptiveColor{Light: "#18794e", Dark: "#4ade80"}
+	yellow = lipgloss.AdaptiveColor{Light: "#946800", Dark: "#facc15"}
+	red    = lipgloss.AdaptiveColor{Light: "#cd2b31", Dark: "#f87171"}
+	blue   = lipgloss.AdaptiveColor{Light: "#0b68cb", Dark: "#60a5fa"}
 )
 
 func fg(c lipgloss.AdaptiveColor) lipgloss.Style { return lipgloss.NewStyle().Foreground(c) }
@@ -284,10 +283,10 @@ func (m model) table() string {
 	if showFrom {
 		fromW = 20
 	}
-	pathW := max(10, m.inner()-8-1-7-1-3-1-7-1-fromW-3)
+	pathW := max(10, m.inner()-2-8-1-7-1-3-1-7-1-fromW-3)
 
 	var b strings.Builder
-	head := fmt.Sprintf("%-8s %-7s %-*s %3s %7s", "TIME", "METHOD", pathW, "PATH", "", "TOOK")
+	head := fmt.Sprintf("  %-8s %-7s %-*s %3s %7s", "TIME", "METHOD", pathW, "PATH", "", "TOOK")
 	if showFrom {
 		head += " " + "FROM"
 	}
@@ -308,10 +307,11 @@ func (m model) table() string {
 		if showFrom {
 			line += " " + fg(faint).Render(truncate(e.Visitor, fromW))
 		}
+		marker := "  "
 		if i == m.sel {
-			line = lipgloss.NewStyle().Background(selBack).Render(line)
+			marker = fg(strong).Render("› ")
 		}
-		b.WriteString(line + "\n")
+		b.WriteString(marker + line + "\n")
 	}
 	return b.String()
 }

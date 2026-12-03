@@ -1,0 +1,4 @@
+/dist/
+*.exe
+.vercel/
+.env

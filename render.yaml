@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: tunnel-relay
+    runtime: docker
+    plan: free
+    healthCheckPath: /_health
+    envVars:
+      - key: PUBLIC_URL
+        value: https://mytunnel.vercel.app
+      - key: TRUST_PROXY
+        value: "1"

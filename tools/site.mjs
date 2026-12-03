@@ -21,7 +21,6 @@ const SITE = { x: 86, y: -32, w: 66, d: 64, r: 4 };       // the public side
 const RAIL = { x: -86, y: -9, w: 172, d: 18, r: 2 };
 const GATE_X = 0;
 const PACKET = { w: 16, d: 10, h: 8 };
-const TRAVEL = [-86 + 8, 86 - 8 - PACKET.w];
 
 const P = k.fitProjection(
   [...k.boxCorners(PLATE, -PLATE_H - FOOT_H, 0), [0, 0, 56], [APP.x, APP.y, 40], [SITE.x + SITE.w, SITE.y + SITE.d, 40]],
@@ -108,7 +107,7 @@ const blocks = [
   [right, block(SITE, "/love")],
 ].sort((a, b) => a[0] - b[0]).map((b) => b[1]);
 
-const startX = TRAVEL[0];
+const startX = -64; // rests on the rail before the gate; the figure is deliberately still
 const svg = k.figureSvg({
   width: WIDTH,
   height: HEIGHT,
@@ -125,11 +124,6 @@ const svg = k.figureSvg({
     lintel(),
   ],
 });
-
-// translateAlong is linear in x, so the page only needs the screen offset of one world unit.
-const unit = k.translateAlong(P, [1, 0, 0]).match(/-?[\d.]+/g).map(Number);
-const zero = k.translateAlong(P, [0, 0, 0]).match(/-?[\d.]+/g).map(Number);
-const perUnit = [unit[0] - zero[0], unit[1] - zero[1]];
 
 const html = `<!DOCTYPE html>
 <html lang="en">
@@ -211,25 +205,6 @@ document.getElementById("copy").addEventListener("click", async (e) => {
   setTimeout(() => (e.target.textContent = "Copy"), 1500);
 });
 
-// The packet goes out, waits, comes back, waits. Smooth, time-based, nothing else.
-const packet = document.querySelector('[data-part="packet"]');
-const from = ${TRAVEL[0]}, to = ${TRAVEL[1]}, unit = ${JSON.stringify(perUnit)};
-const still = matchMedia("(prefers-reduced-motion: reduce)");
-const LEG = 2400, WAIT = 700, LOOP = 2 * (LEG + WAIT);
-const ease = (t) => t * t * (3 - 2 * t);
-function place(x) { packet.setAttribute("transform", "translate(" + (unit[0] * x).toFixed(2) + " " + (unit[1] * x).toFixed(2) + ")"); }
-function xAt(ms) {
-  const t = ms % LOOP;
-  if (t < LEG) return from + (to - from) * ease(t / LEG);
-  if (t < LEG + WAIT) return to;
-  if (t < 2 * LEG + WAIT) return to - (to - from) * ease((t - LEG - WAIT) / LEG);
-  return from;
-}
-let frame = 0, visible = true;
-function tick(now) { place(xAt(now)); frame = visible ? requestAnimationFrame(tick) : 0; }
-new IntersectionObserver((e) => { visible = e[e.length - 1].isIntersecting; if (visible && !frame && !still.matches) frame = requestAnimationFrame(tick); }).observe(packet.ownerSVGElement);
-place(still.matches ? (from + to) / 2 : from);
-if (!still.matches) frame = requestAnimationFrame(tick);
 </script>
 </body>
 </html>

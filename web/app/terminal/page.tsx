@@ -25,7 +25,7 @@ export default function Terminal() {
           <i />
           <i />
         </div>
-        <Image src="/terminal.png" alt="The tunnel dashboard in a terminal, listing requests with status, time and visitor location" width={1400} height={760} priority />
+        <Image src="/terminal.png" alt="The tunnel dashboard in a terminal, listing requests with status, time and visitor location" width={1400} height={654} priority />
       </div>
 
       <ul className="keys">

@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/humairaambreen/tunnel/internal/client"
 	"github.com/humairaambreen/tunnel/internal/names"
@@ -37,12 +38,16 @@ Examples:
 
 Flags:
   -n, --name <name>      same as the positional name
+      --idle <duration>  close after this long with no visitors, freeing the name (default 2h, 0 = never)
+      --plain            print a simple log instead of the dashboard
       --server <url>     site to use (default %s, env TUNNEL_SERVER)
       --version          print the version
   -h, --help             show this help
 
+In the dashboard:  up/down select   enter inspect   r replay   c copy link   s phone QR   q quit
+
 Environment:
-  TUNNEL_SERVER, TUNNEL_RELAY, NO_COLOR
+  TUNNEL_SERVER, TUNNEL_RELAY (use your own WebSocket relay)
 `
 
 func main() {
@@ -50,15 +55,17 @@ func main() {
 }
 
 func run(args []string) int {
-	ui := newUI()
-
 	var name, server string
-	var showVersion bool
+	var showVersion, plainOut bool
+	idle := 2 * time.Hour
+
 	fs := flag.NewFlagSet("tunnel", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	fs.StringVar(&name, "name", "", "")
 	fs.StringVar(&name, "n", "", "")
 	fs.StringVar(&server, "server", firstNonEmpty(os.Getenv("TUNNEL_SERVER"), defaultServer), "")
+	fs.DurationVar(&idle, "idle", idle, "")
+	fs.BoolVar(&plainOut, "plain", false, "")
 	fs.BoolVar(&showVersion, "version", false, "")
 
 	// Flags may appear before, between or after the positional arguments.
@@ -69,7 +76,7 @@ func run(args []string) int {
 				fmt.Printf(usage, defaultServer)
 				return 0
 			}
-			ui.fail(err)
+			fail(err)
 			return 2
 		}
 		args = fs.Args()
@@ -91,12 +98,12 @@ func run(args []string) int {
 		return 0
 	}
 	if len(pos) > 2 {
-		ui.fail(errors.New("too many arguments, expected: tunnel <port|url> [name]"))
+		fail(errors.New("too many arguments, expected: tunnel <port|url> [name]"))
 		return 2
 	}
 	if len(pos) == 2 {
 		if name != "" {
-			ui.fail(errors.New("name given twice"))
+			fail(errors.New("name given twice"))
 			return 2
 		}
 		name = pos[1]
@@ -104,42 +111,41 @@ func run(args []string) int {
 
 	tgt, err := target.Parse(pos[0])
 	if err != nil {
-		ui.fail(err)
+		fail(err)
 		return 2
 	}
 	name = strings.ToLower(name)
 	if name != "" {
 		if err := names.Validate(name); err != nil {
-			ui.fail(err)
+			fail(err)
 			return 2
 		}
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
 
-	relay, err := findRelay(ctx, server)
+	how, err := discover(ctx, server)
 	if err != nil {
-		ui.fail(err)
+		fail(err)
 		return 1
 	}
 	key, err := loadKey()
 	if err != nil {
-		ui.fail(fmt.Errorf("cannot store your key: %w", err))
+		fail(fmt.Errorf("cannot store your key: %w", err))
 		return 1
 	}
 
-	err = client.Run(ctx, client.Options{Relay: relay, Name: name, Key: key, Target: tgt}, client.Hooks{
-		Ready:        func(url string) { ui.ready(url, tgt.String()) },
-		Reconnecting: ui.reconnecting,
-		Request:      ui.request,
-	})
-	if err != nil {
-		ui.fail(err)
-		return 1
+	opts := client.Options{Mode: how.Mode, Server: server, Relay: how.Relay, Name: name, Key: key, Target: tgt}
+	if plainOut || !isTerminal(os.Stdout) {
+		return runPlain(ctx, opts, tgt, idle)
 	}
-	fmt.Fprintln(os.Stderr, "\n  tunnel closed")
-	return 0
+	return runTUI(ctx, cancel, opts, idle)
+}
+
+func isTerminal(f *os.File) bool {
+	fi, err := f.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
 
 func firstNonEmpty(vals ...string) string {

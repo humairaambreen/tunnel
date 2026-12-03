@@ -18,39 +18,38 @@ import (
 // it with -ldflags "-X main.defaultServer=https://your.site".
 var defaultServer = "https://mytunnel.vercel.app"
 
-// siteConfig is the tiny config.json served next to the website. It tells
-// the CLI where the WebSocket relay lives, because Vercel itself cannot
-// hold WebSocket connections open.
-type siteConfig struct {
+// route is how the CLI should reach the server, as announced by /api/config.
+type route struct {
+	Mode  string `json:"mode"` // "http" (Vercel only) or "ws" (a WebSocket relay)
 	Relay string `json:"relay"`
 }
 
-// findRelay returns the relay address: TUNNEL_RELAY wins, otherwise it is
-// read from <server>/config.json.
-func findRelay(ctx context.Context, server string) (string, error) {
+// discover asks the site how to connect. TUNNEL_RELAY overrides it and forces
+// WebSocket mode, which is how you point the CLI at your own relay.
+func discover(ctx context.Context, server string) (route, error) {
 	if v := os.Getenv("TUNNEL_RELAY"); v != "" {
-		return v, nil
+		return route{Mode: "ws", Relay: v}, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(server, "/")+"/config.json", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(server, "/")+"/api/config", nil)
 	if err != nil {
-		return "", err
+		return route{}, err
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("cannot reach %s: %w", server, err)
+		return route{}, fmt.Errorf("cannot reach %s: %w", server, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("%s/config.json answered %s", server, resp.Status)
+		return route{}, fmt.Errorf("%s/api/config answered %s", server, resp.Status)
 	}
-	var c siteConfig
-	if err := json.NewDecoder(resp.Body).Decode(&c); err != nil || c.Relay == "" {
-		return "", errors.New("config.json has no \"relay\" address")
+	var r route
+	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil || (r.Mode != "http" && r.Mode != "ws") {
+		return route{}, errors.New("that server does not look like a tunnel server")
 	}
-	return c.Relay, nil
+	return r, nil
 }
 
 // loadKey returns this machine's private key, creating it on first use.

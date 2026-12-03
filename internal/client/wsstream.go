@@ -62,9 +62,7 @@ func (r *runner) handle(stream net.Conn) {
 }
 
 func (r *runner) report(method, path string, status int, began time.Time) {
-	if r.h.Request != nil {
-		r.h.Request(method, path, status, time.Since(began))
-	}
+	r.h.request(Event{ID: nextID(), Time: began, Method: method, Path: path, Status: status, Took: time.Since(began)})
 }
 
 func (r *runner) dialLocal() (net.Conn, error) {

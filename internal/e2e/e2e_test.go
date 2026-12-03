@@ -54,7 +54,7 @@ func start(t *testing.T, relayURL, appURL, name, key string) (publicURL string, 
 	ready := make(chan string, 1)
 	done = make(chan error, 1)
 	go func() {
-		done <- client.Run(ctx, client.Options{Relay: relayURL, Name: name, Key: key, Target: tgt},
+		done <- client.Run(ctx, client.Options{Mode: "ws", Relay: relayURL, Name: name, Key: key, Target: tgt},
 			client.Hooks{Ready: func(u string) { ready <- u }})
 	}()
 	select {
@@ -150,7 +150,7 @@ func TestEndToEnd(t *testing.T) {
 
 	t.Run("someone else cannot take the name", func(t *testing.T) {
 		tgt, _ := target.Parse(app.URL)
-		err := client.Run(context.Background(), client.Options{Relay: rl.URL, Name: "love", Key: keyB, Target: tgt}, client.Hooks{})
+		err := client.Run(context.Background(), client.Options{Mode: "ws", Relay: rl.URL, Name: "love", Key: keyB, Target: tgt}, client.Hooks{})
 		var fatal *client.FatalError
 		if !errors.As(err, &fatal) {
 			t.Fatalf("got %v, want a FatalError", err)
